@@ -42,6 +42,12 @@ public class EntryOptimized implements Comparable<EntryOptimized> {
     @DatabaseField(dataType = DataType.BOOLEAN)
     private boolean primaryEntry = false;
 
+    // Kanjium's pitch accents for each of the readings, in the same order, split by DB_SPLIT_CHAR: "0",
+    // "0,2" or "(副)0,(名)3", or empty where it has none. Null for a row with none at all.
+    @Expose
+    @DatabaseField(dataType = DataType.LONG_STRING)
+    private String pitch;
+
     private boolean onlyKana = false;
 
     public EntryOptimized(){
@@ -129,6 +135,20 @@ public class EntryOptimized implements Comparable<EntryOptimized> {
     public String getDictionary()
     {
         return dictionary;
+    }
+
+    public String getPitch()
+    {
+        if (pitch == null)
+        {
+            return "";
+        }
+        return pitch;
+    }
+
+    public void setPitch(String pitch)
+    {
+        this.pitch = pitch;
     }
 
     public void setDictionary(String dictionary)

@@ -60,9 +60,38 @@ public class JmParser implements DictParser {
 
     private IDatabaseHelper mDbHelper;
     private int parseCount = 0;
+    private Map<String, String> mAccents;
 
     public JmParser(IDatabaseHelper dbHelper){
         mDbHelper = dbHelper;
+    }
+
+    /**
+     * Kanjium's pitch accents, by written form and reading joined with a tab ("箸\tはし" → "1"); a word
+     * written in kana has its kana as both. Without them the rows have no pitch.
+     */
+    public void setAccents(Map<String, String> accents){
+        mAccents = accents;
+    }
+
+    /**
+     * Kanjium's pitch accent for a reading of the word written as written; failing that, as one of the
+     * entry's other written forms that the reading goes with; failing that, for a word usually written
+     * in kana, as the kana alone. Empty if Kanjium has none.
+     */
+    static String pitchFor(Map<String, String> accents, String written, List<String> otherForms, String reading, boolean usuallyKana) {
+        if (accents == null) {
+            return "";
+        }
+
+        String pitch = accents.get(written + "\t" + reading);
+        for (int i = 0; pitch == null && i < otherForms.size(); i++) {
+            pitch = accents.get(otherForms.get(i) + "\t" + reading);
+        }
+        if (pitch == null && usuallyKana) {
+            pitch = accents.get(reading + "\t" + reading);
+        }
+        return pitch == null ? "" : pitch;
     }
 
     @Override
@@ -140,6 +169,12 @@ public class JmParser implements DictParser {
         // Each reading of an entry written in kanji, and the first of its written forms it applies to
         Map<String, Integer> readingRows = new LinkedHashMap<>();
 
+        boolean usuallyKana = false;
+        for (JmSense sense : jmEntry.getSense())
+        {
+            usuallyKana |= sense.getMisc().contains("uk");
+        }
+
         for (EntryOptimized entryOptimized : optimizedEntries)
         {
             String kanji = entryOptimized.getKanji();
@@ -149,6 +184,8 @@ public class JmParser implements DictParser {
             List<String> eoMeanings = new ArrayList<>();
             Set eoPriorities = new HashSet<>(Arrays.asList(entryOptimized.getPriorities().split(",")));
             List<String> eoPos = new ArrayList<>();
+            // One for each of eoReadings, or for the kana of a row written in kana
+            List<String> eoPitch = new ArrayList<>();
 
             if (!entryOptimized.isOnlyKana())
             {
@@ -162,10 +199,15 @@ public class JmParser implements DictParser {
                         if (!rEle.getReInf().contains("sk"))
                         {
                             eoReadings.add(rEle.getReb());
+                            eoPitch.add(pitchFor(mAccents, kanji, writtenForms(jmEntry, readingRestriction), rEle.getReb(), usuallyKana));
                         }
                         eoPriorities.addAll(rEle.getRePri());
                     }
                 }
+            }
+            else
+            {
+                eoPitch.add(pitchFor(mAccents, kanji, new ArrayList<>(), kanji, true));
             }
 
             String previousPos = null;
@@ -213,13 +255,9 @@ public class JmParser implements DictParser {
 
             // JMdict's "usually written in kana" (uk) on any sense, kept with the priority tags: the
             // search trusts a word found by its reading more when kana is how it's usually written
-            for (JmSense sense : jmEntry.getSense())
+            if (usuallyKana)
             {
-                if (sense.getMisc().contains("uk"))
-                {
-                    eoPriorities.add("uk");
-                    break;
-                }
+                eoPriorities.add("uk");
             }
 
             entryOptimized.setReadings(Joiner.on(", ").join(eoReadings));
@@ -227,6 +265,12 @@ public class JmParser implements DictParser {
             entryOptimized.setPos(Joiner.on(Constants.DB_SPLIT_CHAR).join(eoPos));
             entryOptimized.setPriorities(Joiner.on(",").join(eoPriorities));
             entryOptimized.setDictionary(Constants.DB_JMDICT_NAME);
+            boolean hasPitch = false;
+            for (String pitch : eoPitch)
+            {
+                hasPitch |= !pitch.isEmpty();
+            }
+            entryOptimized.setPitch(hasPitch ? Joiner.on(Constants.DB_SPLIT_CHAR).join(eoPitch) : null);
 
             if (eoMeanings.size() != eoPos.size()){
                 throw new RuntimeException();
@@ -248,6 +292,17 @@ public class JmParser implements DictParser {
         {
             mDbHelper.getDbDao(EntryReading.class).create(new EntryReading(readingRow.getKey(), readingRow.getValue()));
         }
+    }
+
+    /** The entry's written forms, other than search-only ones, that a reading restricted to some of them goes with. */
+    private static List<String> writtenForms(JmEntry jmEntry, List<String> restricted) {
+        List<String> forms = new ArrayList<>();
+        for (JmKEle kEle : jmEntry.getKEle()) {
+            if (!kEle.getKeInf().contains("sK") && (restricted.isEmpty() || restricted.contains(kEle.getKeb()))) {
+                forms.add(kEle.getKeb());
+            }
+        }
+        return forms;
     }
 
     private void parseJmEntry(XmlPullParser parser) throws IOException, XmlPullParserException, SQLException {
