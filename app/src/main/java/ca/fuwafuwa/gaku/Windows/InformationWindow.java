@@ -32,9 +32,7 @@ import java.util.List;
 import ca.fuwafuwa.gaku.Anki.AnkiCard;
 import ca.fuwafuwa.gaku.Anki.AnkiDroid;
 import ca.fuwafuwa.gaku.Constants;
-import ca.fuwafuwa.gaku.Database.JmDictDatabase.Models.EntryOptimized;
 import ca.fuwafuwa.gaku.GakuTools;
-import ca.fuwafuwa.gaku.LangUtils;
 import ca.fuwafuwa.gaku.Llm.OllamaClient;
 import ca.fuwafuwa.gaku.Llm.Prompts;
 import ca.fuwafuwa.gaku.MainService;
@@ -704,63 +702,9 @@ public class InformationWindow extends Window implements Searcher.SearchDictDone
 
     private void displayResults(List<JmSearchResult> jmResults)
     {
-        StringBuilder sb = new StringBuilder();
-
-        for (JmSearchResult jmSearchResult : jmResults)
-        {
-            sb.append(jmSearchResult.getEntry().getKanji());
-
-            if (!jmSearchResult.getEntry().getReadings().isEmpty()){
-                if (Constants.DB_JMDICT_NAME.equals(jmSearchResult.getEntry().getDictionary()))
-                {
-                    sb.append(" (");
-                }
-                else {
-                    sb.append(" ");
-                }
-                sb.append(jmSearchResult.getEntry().getReadings());
-                if (Constants.DB_JMDICT_NAME.equals(jmSearchResult.getEntry().getDictionary())) sb.append(")");
-            }
-
-            String deinfReason = jmSearchResult.getDeinfInfo().getReason();
-            if (deinfReason != null && !deinfReason.isEmpty()){
-                sb.append(String.format(" %s", deinfReason));
-            }
-
-            sb.append("\n");
-            sb.append(getMeaning(jmSearchResult.getEntry()));
-            sb.append("\n\n");
-        }
-
-        if (sb.length() > 2)
-        {
-            sb.setLength(sb.length() - 2);
-        }
-
-        mDictResults.setText(sb.toString());
-        mLookedUpEntry = sb.toString();
-    }
-
-    private String getMeaning(EntryOptimized entry)
-    {
-        String[] meanings = entry.getMeanings().split("\ufffc", -1);
-        String[] pos = entry.getPos().split("\ufffc", -1);
-
-        StringBuilder sb = new StringBuilder();
-
-        for (int i = 0; i < meanings.length; i++){
-            if (i != 0){
-                sb.append(" ");
-            }
-            sb.append(LangUtils.Companion.ConvertIntToCircledNum(i + 1));
-            sb.append(" ");
-            if (Constants.DB_JMDICT_NAME.equals(entry.getDictionary()) && !pos[i].isEmpty()){
-                sb.append(String.format("(%s) ", pos[i]));
-            }
-            sb.append(meanings[i]);
-        }
-
-        return sb.toString();
+        CharSequence entries = EntryText.renderEntries(jmResults, Integer.MAX_VALUE);
+        mDictResults.setText(entries);
+        mLookedUpEntry = entries.toString();
     }
 }
 

@@ -10,7 +10,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import ca.fuwafuwa.gaku.*
-import ca.fuwafuwa.gaku.Database.JmDictDatabase.Models.EntryOptimized
 
 import ca.fuwafuwa.gaku.Search.JmSearchResult
 import ca.fuwafuwa.gaku.Search.SearchInfo
@@ -290,72 +289,7 @@ class InstantInfoWindow(context: Context,
 
     private fun displayResults(jmResults: List<JmSearchResult>)
     {
-        val sb = StringBuilder()
-
-        for ((entry, deinfInfo) in jmResults)
-        {
-            sb.append(entry.kanji)
-
-            if (!entry.readings.isEmpty())
-            {
-                if (DB_JMDICT_NAME == entry.dictionary)
-                {
-                    sb.append(" (")
-                } else
-                {
-                    sb.append(" ")
-                }
-                sb.append(entry.readings)
-                if (DB_JMDICT_NAME == entry.dictionary) sb.append(")")
-            }
-
-            val deinfReason = deinfInfo!!.reason
-            if (deinfReason != null && !deinfReason.isEmpty())
-            {
-                sb.append(String.format(" %s", deinfReason))
-            }
-
-            sb.append("\n")
-            sb.append(getMeaning(entry))
-            sb.append("\n\n")
-        }
-
-        if (sb.length > 2)
-        {
-            sb.setLength(sb.length - 2)
-        }
-
-        textInfo.text = sb.toString()
-    }
-
-    private fun getMeaning(entry: EntryOptimized): String
-    {
-        val meanings = entry.meanings.split("\ufffc".toRegex()).toTypedArray()
-        val pos = entry.pos.split("\ufffc".toRegex()).toTypedArray()
-
-        val sb = StringBuilder()
-
-        for (i in meanings.indices)
-        {
-            if (i > 2)
-            {
-                sb.append(" [......]")
-                break
-            }
-            if (i != 0)
-            {
-                sb.append(" ")
-            }
-            sb.append(LangUtils.ConvertIntToCircledNum(i + 1))
-            sb.append(" ")
-            if (DB_JMDICT_NAME == entry.dictionary && !pos[i].isEmpty())
-            {
-                sb.append(String.format("(%s) ", pos[i]))
-            }
-            sb.append(meanings[i])
-        }
-
-        return sb.toString()
+        textInfo.text = renderEntries(jmResults, 3)
     }
 
     private fun setPadding(l: Int, t: Int, r: Int, b: Int)

@@ -36,6 +36,7 @@ If there's no release yet, you can [build it yourself](CONTRIBUTING.md#building)
 ## Tips
 
 - **Nothing happens when you double-tap?** If you shared one app instead of the entire screen, Gaku can only read that app, and only while it fills the screen. Stop Gaku and start it again, choosing the entire screen.
+- **Pitch accent:** a line over a reading marks the morae said high, and a short tick down marks where the pitch falls. With no tick, it stays high into a particle after the word. If a word can be said more than one way, its accents follow as numbers, the one drawn first: the mora after which the pitch falls, or 0 for none.
 - **A character was misread?** Tap it in the results. Lookalike characters appear below it: tap one to swap it in, use **Edit** to type or handwrite the right one, or **Delete** it.
 - **Single words:** turn on **Instant** in the results, and a small box is read as soon as you let go of it.
 - **Closing the results:** tap **✕**, press **Back**, or tap outside them.
