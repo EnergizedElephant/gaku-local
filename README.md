@@ -46,7 +46,7 @@ If there's no release yet, you can [build it yourself](CONTRIBUTING.md#building)
 
 ## Anki
 
-If you study with [AnkiDroid](https://github.com/ankidroid/Anki-Android), Gaku can add the words you look up to a deck. Install AnkiDroid and open it once. Then, on Gaku's start screen, tap **Connect AnkiDroid**, allow it, and choose a deck. The **Anki** button in the results adds the word, its reading and meaning, and the text it was in. The cards use a note type called Gaku, which you can restyle in AnkiDroid.
+If you study with [AnkiDroid](https://github.com/ankidroid/Anki-Android), Gaku can add the words you look up to a deck. Install AnkiDroid and open it once. Then, on Gaku's start screen, tap **Connect AnkiDroid**, allow it, and choose a deck. The **Anki** button in the results adds the word, its reading and pitch accent, its meaning, and the text it was in. The cards use a note type called Gaku, which you can restyle in AnkiDroid. A Gaku note type made before the pitch accent gets a Pitch field the next time you add a card. If you sync with AnkiWeb, it then asks you to choose which way to make a full sync, once.
 
 ## Translation with your own model
 

@@ -43,7 +43,13 @@ object AnkiDroid
     private const val FIELD_SEPARATOR = "\u001f"
 
     private const val QUESTION = "<div class=\"word\">{{Word}}</div>"
-    private const val ANSWER = "{{FrontSide}}<hr id=answer><div class=\"reading\">{{Reading}}</div>" +
+    // The reading with its pitch accent, or without when the dictionary has none
+    private const val ANSWER = "{{FrontSide}}<hr id=answer>" +
+            "<div class=\"reading\">{{#Pitch}}{{Pitch}}{{/Pitch}}{{^Pitch}}{{Reading}}{{/Pitch}}</div>" +
+            "<div class=\"meaning\">{{Meaning}}</div><div class=\"sentence\">{{Sentence}}</div>" +
+            "{{#Translation}}<div class=\"translation\">{{Translation}}</div>{{/Translation}}"
+    // The answer before the Pitch field, which addPitchField replaces if the user hasn't changed it
+    private const val ANSWER_BEFORE_PITCH = "{{FrontSide}}<hr id=answer><div class=\"reading\">{{Reading}}</div>" +
             "<div class=\"meaning\">{{Meaning}}</div><div class=\"sentence\">{{Sentence}}</div>" +
             "{{#Translation}}<div class=\"translation\">{{Translation}}</div>{{/Translation}}"
     private const val CSS = ".card { font-family: sans-serif; font-size: 20px; text-align: center; }\n" +
@@ -152,6 +158,40 @@ object AnkiDroid
         return emptyList()
     }
 
+    /**
+     * Adds the Pitch field to a Gaku note type made before there was one, and shows it on the card if the
+     * answer is still Gaku's own: a template the user changed is theirs. Whether it added the field.
+     * Adding a field changes the collection's schema, so AnkiWeb asks for a full sync once.
+     */
+    private fun addPitchField(resolver: ContentResolver, modelId: Long, fieldNames: List<String>): Boolean
+    {
+        if (AnkiCard.FIELD_PITCH in fieldNames) return false
+
+        val field = ContentValues()
+        field.put("field_name", AnkiCard.FIELD_PITCH)
+        try
+        {
+            resolver.insert(Uri.withAppendedPath(MODELS, "$modelId/fields"), field) ?: return false
+        }
+        catch (e: IllegalArgumentException)
+        {
+            // An older AnkiDroid, or one that wouldn't change the schema: the cards go without pitch
+            return false
+        }
+
+        val templateUri = Uri.withAppendedPath(MODELS, "$modelId/templates/0")
+        val answer = resolver.query(templateUri, arrayOf("answer_format"), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+        if (answer == ANSWER_BEFORE_PITCH)
+        {
+            val template = ContentValues()
+            template.put("answer_format", ANSWER)
+            resolver.update(templateUri, template, null, null)
+        }
+        return true
+    }
+
     /** Whether a note of [modelId] already has [firstField] as its first field, the way Anki spots duplicates. */
     private fun isDuplicate(resolver: ContentResolver, modelId: Long, firstField: String): Boolean
     {
@@ -221,11 +261,23 @@ object AnkiDroid
         val deckName = decks(resolver)[deckId] ?: return "The deck chosen for Gaku is gone. Choose another on Gaku's start screen."
         val modelId = gakuModelId(context, resolver) ?: return "AnkiDroid didn't add Gaku's note type. Open AnkiDroid once, then try again."
 
-        val fields = card.fieldsFor(fieldNames(resolver, modelId))
+        var fieldNames = fieldNames(resolver, modelId)
+        val addedPitch = addPitchField(resolver, modelId, fieldNames)
+        if (addedPitch) fieldNames = fieldNames(resolver, modelId)
+
+        val fields = card.fieldsFor(fieldNames)
         if (fields.isEmpty() || fields[0].isEmpty()) return "The $MODEL_NAME note type's first field isn't ${AnkiCard.FIELD_WORD} any more"
         if (isDuplicate(resolver, modelId, fields[0])) return "${card.word} is already in Anki"
+        if (!addNote(resolver, modelId, deckId, fields)) return "AnkiDroid didn't add the card"
 
-        return if (addNote(resolver, modelId, deckId, fields)) "Added ${card.word} to $deckName" else "AnkiDroid didn't add the card"
+        return if (addedPitch)
+        {
+            "Added ${card.word} to $deckName, and a Pitch field to the $MODEL_NAME note type. If you sync with AnkiWeb, it will ask for a full sync once."
+        }
+        else
+        {
+            "Added ${card.word} to $deckName"
+        }
     }
 
     /** Anki's checksum of a first field: the first 8 hex digits of its SHA-1. Gaku's fields hold no media. */

@@ -8,7 +8,8 @@ import org.junit.Test
 
 class AnkiCardTest
 {
-    private fun entry(kanji: String, readings: String, meanings: List<String>, pos: List<String>, dictionary: String = DB_JMDICT_NAME): EntryOptimized
+    private fun entry(kanji: String, readings: String, meanings: List<String>, pos: List<String>, dictionary: String = DB_JMDICT_NAME,
+                      pitch: String? = null): EntryOptimized
     {
         val entry = EntryOptimized()
         entry.kanji = kanji
@@ -16,6 +17,7 @@ class AnkiCardTest
         entry.meanings = meanings.joinToString("\ufffc")
         entry.pos = pos.joinToString("\ufffc")
         entry.dictionary = dictionary
+        entry.pitch = pitch
         return entry
     }
 
@@ -26,6 +28,7 @@ class AnkiCardTest
 
         assertEquals("食べる", card.word)
         assertEquals("たべる", card.reading)
+        assertEquals("", card.pitch)
         assertEquals("① (v1,vt) to eat", card.meaning)
         assertEquals("猫が魚を<b>食べた</b>", card.sentence)
         assertEquals("", card.translation)
@@ -39,6 +42,24 @@ class AnkiCardTest
 
         val kanjidic = AnkiCard.from(entry("降", "コウ, ゴ", listOf("descend", "fall"), listOf("x", "y"), "KANJIDIC"), "降", "降", 0, null)
         assertEquals("① descend<br>② fall", kanjidic.meaning)
+    }
+
+    @Test
+    fun thePitchFieldDrawsTheHighMoraeAndTheFall()
+    {
+        val high = "<span class=\"pitch-high\" style=\"border-top: 2px solid\">"
+        val fall = "<span class=\"pitch-high pitch-fall\" style=\"border-top: 2px solid; position: relative\">"
+        val tick = "<span style=\"position: absolute; right: -2px; top: -2px; height: 0.4em; border-right: 2px solid\"></span>"
+
+        // たべる: low, high, then falls
+        val taberu = AnkiCard.from(entry("食べる", "たべる", listOf("to eat"), listOf("v1"), pitch = "2"), "食べる", "食べる", 0, null)
+        assertEquals("<span class=\"pitch\">た${fall}べ$tick</span>る</span>", taberu.pitch)
+
+        // 端: はし is heiban, はじ has none, and 二つ's other accent follows as a number
+        val hashi = AnkiCard.from(entry("端", "はし, はじ", listOf("end"), listOf("n"), pitch = "0\ufffc"), "端", "端", 0, null)
+        assertEquals("<span class=\"pitch\">は${high}し</span></span>, はじ", hashi.pitch)
+        val futatsu = AnkiCard.from(entry("二つ", "ふたつ", listOf("two"), listOf("num"), pitch = "(副)0,(名)3"), "二つ", "二つ", 0, null)
+        assertEquals("<span class=\"pitch\">ふ${high}た</span>${high}つ</span></span> <small>[adv 0, n 3]</small>", futatsu.pitch)
     }
 
     @Test
@@ -75,9 +96,11 @@ class AnkiCardTest
     @Test
     fun fieldsFollowTheNoteTypesOrderAndUnknownOnesStayEmpty()
     {
-        val card = AnkiCard("w", "r", "m", "s", "t")
-        assertArrayEquals(arrayOf("w", "r", "m", "s", "t"), card.fieldsFor(AnkiCard.FIELDS))
+        val card = AnkiCard("w", "r", "p", "m", "s", "t")
+        assertArrayEquals(arrayOf("w", "r", "p", "m", "s", "t"), card.fieldsFor(AnkiCard.FIELDS))
         assertArrayEquals(arrayOf("s", "", "w"), card.fieldsFor(listOf("Sentence", "Notes", "Word")))
+        // A note type from before the Pitch field, which AnkiDroid appends it to
+        assertArrayEquals(arrayOf("w", "r", "m", "s", "t", "p"), card.fieldsFor(listOf("Word", "Reading", "Meaning", "Sentence", "Translation", "Pitch")))
     }
 
     @Test

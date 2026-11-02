@@ -289,7 +289,9 @@ public class InformationWindow extends Window implements Searcher.SearchDictDone
 
         AnkiCard card = AnkiCard.from(mLookedUpResult.getEntry(), mLookedUpResult.getWord(),
                 mLookedUpSearch.getText(), mLookedUpSearch.getTextOffset(), mTranslation);
-        AnkiDroid.add(context, card, message -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show());
+        // Long enough to read the note when the Pitch field was just added
+        AnkiDroid.add(context, card, message -> Toast.makeText(context, message,
+                message.length() > 60 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show());
     }
 
     /** Opens the chat window about the text, with the word last looked up and the translation, if any. */
