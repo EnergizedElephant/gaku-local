@@ -2,12 +2,20 @@
 
 package ca.fuwafuwa.gaku.Llm
 
-private const val OCR_NOTE = "It was read by OCR from a manga, game or other screen, so it may contain misread characters."
+/**
+ * The reader checks the text before sending it. Told it may be misread, models "corrected" good text too often;
+ * told only to take it as written, they invented meanings for real misreads (末来, ごさいます).
+ */
+private const val SOURCE_NOTE = "It comes from a manga, game or other screen, and the reader has checked it against the original, so take it as written: " +
+        "casual speech, slang, dialect, old-fashioned or unusual spellings, sound effects and fragments are intended."
 
 fun translationMessages(text: String): List<LlmMessage>
 {
     return listOf(
-            LlmMessage("system", "Translate the user's Japanese text into natural English. $OCR_NOTE Translate what was most likely meant. Reply with only the translation."),
+            LlmMessage("system", "Translate the user's Japanese text into natural English. $SOURCE_NOTE " +
+                    "But if a word or form doesn't exist in Japanese, don't invent a meaning for it: translate what was most likely meant, " +
+                    "and add one short note on a new line after the translation, such as: (「X」 may be a misreading of 「Y」). " +
+                    "Otherwise reply with only the translation: no notes, explanations or alternatives."),
             LlmMessage("user", text))
 }
 
@@ -19,7 +27,8 @@ fun chatSystemMessage(sentence: String, word: String?, entry: String?, translati
 {
     val sb = StringBuilder()
     sb.append("You are helping an English speaker who is learning Japanese to understand a sentence they are reading. ")
-    sb.append(OCR_NOTE).append(" If part of it looks misread, say what was probably meant; otherwise don't mention it.\n\n")
+    sb.append(SOURCE_NOTE).append(" But if a word or form doesn't exist in Japanese, don't explain it as if it did: ")
+    sb.append("say briefly what was probably meant, and explain that. Otherwise don't mention it.\n\n")
     sb.append("The sentence:\n").append(sentence).append("\n")
 
     if (!word.isNullOrEmpty())
